@@ -2,6 +2,11 @@
 
 这个目录为 [CUDA Explorer](https://github.com/ademeure/cudaexplorer) 增加了一个可选的中文实验室。上游 Studio 以 CPU 模式提供原版 IDE、ISA Viewer 和编译工具。Lab 使用独立的 Docker 任务在本机 GPU 上运行 CUDA 程序，目标架构为 `sm_120a`。两者可以分开使用。
 
+## 技术报告
+
+- [CUDA Explorer 原站技术架构分析](reports/cuda-explorer-architecture.html) · [下载单文件 HTML](https://github.com/Xuefei-Zhang/cudaexplorer/raw/refs/heads/workstation-lab/cuda-explorer-local/reports/cuda-explorer-architecture.html)。下载后用浏览器打开，正文、代码和四张图均可离线阅读。
+- [RTX PRO 6000 部署与真机验收](reports/workstation-verification.md) 记录了原版 GPU 模式的限制、个人版的实测结果和 RMSNorm 对照数据。
+
 ## 第一次实验
 
 打开 SAXPY，点击「运行并追踪」。先检查输出中的 `PASS`，再点击 SASS 的 `FFMA` 查看对应源码。取消勾选 FMA 并重新编译，观察 `FMUL` 和 `FADD`。仅编译时可以只写 kernel，运行时需要包含 `main()`。

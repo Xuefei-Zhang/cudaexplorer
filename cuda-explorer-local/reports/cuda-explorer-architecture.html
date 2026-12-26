@@ -1,0 +1,513 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CUDA Explorer 原站技术架构分析 · 从浏览器到 GPU</title><style>
+:root{
+  --bg:#f8fafc; --card:#ffffff; --subtle:#f1f5f9;
+  --border:#e2e8f0; --border-strong:#cbd5e1;
+  --ink:#0f172a; --body:#1e293b; --muted:#475569;
+  --blue:#2563eb; --blue-soft:#eff6ff; --blue-border:#bfdbfe;
+  --green:#059669; --green-soft:#f0fdf4; --green-border:#bbf7d0;
+  --amber:#d97706; --amber-soft:#fefce8; --amber-border:#fde68a;
+  --red:#dc2626; --red-soft:#fef2f2; --red-border:#fecaca;
+  --sans:-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  --mono:"JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  --nav-w:230px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--body);font-family:var(--sans);line-height:1.75;font-size:16px}
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:var(--nav-w);background:var(--card);border-right:1px solid var(--border);padding:20px 14px;overflow-y:auto;z-index:20}
+nav#toc .brand{font-size:15px;font-weight:700;color:var(--ink);padding:6px 10px 14px;border-bottom:1px solid var(--border);margin-bottom:12px}
+nav#toc a{display:block;padding:8px 10px;margin:3px 0;border-radius:8px;color:var(--muted);text-decoration:none;font-size:14px;border-left:3px solid transparent}
+nav#toc a:hover{background:var(--subtle);color:var(--ink)}
+nav#toc a.active{background:var(--blue-soft);color:var(--blue);border-left-color:var(--blue);font-weight:600}
+main{margin-left:var(--nav-w);padding:36px 40px 80px;max-width:1000px}
+h1{font-size:28px;color:var(--ink);margin-bottom:8px}
+.page-head p{color:var(--muted);margin-bottom:28px}
+section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:28px 30px;margin-bottom:28px}
+section h2{font-size:21px;color:var(--ink);margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid var(--blue-soft)}
+section p{margin-bottom:14px}
+section p.lead{color:var(--muted)}
+figure.diagram{margin:18px 0;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px}
+figcaption{font-size:13px;color:var(--muted);padding:8px 6px 2px}
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--subtle);border:1px solid var(--border-strong);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.55;font-family:var(--mono);font-size:13.5px;color:var(--ink)}
+code{font-family:var(--mono)}
+p code, li code, td code{background:var(--subtle);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:.88em}
+.kw{color:#7c3aed}.ty{color:#0369a1}.str{color:#15803d}.num{color:#b45309}.cm{color:#64748b}.fn{color:#be185d}
+.copy-btn{position:absolute;top:8px;right:8px;background:var(--card);border:1px solid var(--border-strong);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted);cursor:pointer;font-family:var(--sans)}
+.copy-btn:hover{border-color:var(--blue);color:var(--blue)}
+.copy-btn.done{background:var(--green-soft);border-color:var(--green-border);color:var(--green)}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--subtle);color:var(--ink);text-align:left}
+th,td{border:1px solid var(--border);padding:9px 12px;vertical-align:top}
+tr:nth-child(even) td{background:#fafcff}
+.callout{border-left:4px solid var(--blue);background:var(--blue-soft);border-radius:0 8px 8px 0;padding:12px 16px;margin:16px 0;font-size:14.5px}
+.callout.warn{border-left-color:var(--amber);background:var(--amber-soft)}
+.tabs{margin:18px 0}
+.tab-bar{display:flex;gap:6px;flex-wrap:wrap;border-bottom:2px solid var(--border);padding-bottom:0;background:var(--subtle);border-radius:10px 10px 0 0;padding:8px 8px 0}
+.tab-btn{border:none;background:transparent;padding:9px 16px;font-size:14px;color:var(--muted);cursor:pointer;border-radius:8px 8px 0 0;font-family:var(--sans)}
+.tab-btn.active{background:var(--card);color:var(--blue);font-weight:600;box-shadow:0 -1px 0 var(--border)}
+.tab-panel{display:none;background:var(--card);border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;padding:18px 20px}
+.tab-panel.active{display:block}
+ol.quiz{margin:10px 0 4px 22px}
+ol.quiz li{margin-bottom:10px}
+ul{margin:8px 0 14px 22px}
+li{margin-bottom:4px}
+#backTop{position:fixed;right:24px;bottom:24px;width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;border:none;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.25);opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
+#backTop.show{opacity:1;pointer-events:auto}
+footer{margin-left:var(--nav-w);padding:0 40px 40px;color:var(--muted);font-size:13px}
+@media (max-width:900px){
+  nav#toc{position:static;width:auto;height:auto;border-right:none;border-bottom:1px solid var(--border)}
+  nav#toc a{display:inline-block;border-left:none;border-bottom:3px solid transparent;margin-right:4px}
+  nav#toc a.active{border-left:none;border-bottom-color:var(--blue)}
+  main{margin-left:0;padding:24px 16px 60px}
+  footer{margin-left:0;padding:0 16px 30px}
+}
+@media print{
+  nav#toc,#backTop,.copy-btn{display:none}
+  main,footer{margin-left:0;max-width:none;padding:0}
+  body{background:#fff}
+  section{border:none;padding:10px 0;margin-bottom:16px}
+  .tab-panel{display:block}
+  figure.diagram{break-inside:avoid}
+}
+
+:root{--nav-w:233px;--blue:#144fc5;--ink:#102440;--muted:#4c6178;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;--sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Noto Sans CJK SC',sans-serif}
+body{font-size:16px;line-height:1.86;background:#f5f8fb;overflow-wrap:anywhere}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}a span{font-size:.8em}
+nav#toc{padding:34px 19px;display:flex;flex-direction:column;background:#fff}
+nav#toc a{font-size:14px;padding:10px 8px;display:flex;gap:13px;border:0;border-radius:6px;align-items:center;line-height:1.45}
+nav#toc a.active{border:0;background:#eaf2ff}nav#toc a em{font:12px var(--mono);color:#557091}
+nav#toc .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.5px;padding:0 0 24px;font-size:17px}
+.mark{display:grid;grid-template-columns:repeat(3,6px);gap:3px;transform:skew(-16deg);margin-left:4px}.mark i{height:24px;background:#215ed3;border-radius:1px}.mark i:nth-child(2){height:18px;background:#009885}.mark i:nth-child(3){height:12px}
+.aside{margin-top:auto;padding:16px 5px 0;font-size:12px;color:var(--muted);line-height:1.8}#meter{height:3px;background:#126bce;position:fixed;top:0;left:0;z-index:80}
+main{max-width:1096px;margin:0 auto;padding:40px 5% 80px}#article{margin-left:var(--nav-w)}
+section,.hero{border:0;border-radius:0;margin:0;padding:44px 0;background:transparent;border-top:1px solid #ccd8e5}
+.hero{padding-top:10px;border:0}.eyebrow,.filename,.axis,.lil{font:600 12px/1.7 var(--mono);letter-spacing:1px;color:var(--blue)}
+h1{font-size:clamp(34px,3.65vw,56px);font-weight:800;letter-spacing:-.055em;line-height:1.22;margin:17px 0 15px}h1 span{color:#1454c1}
+section h2{font-size:clamp(24px,2.2vw,35px);line-height:1.36;letter-spacing:-1px;border:none;padding:0;margin:7px 0 18px}
+h3{font-size:21px;line-height:1.48;letter-spacing:-.45px;margin:36px 0 12px;color:var(--ink)}h4{font-size:17px;margin:16px 0 7px}b,strong{color:var(--ink)}
+p{margin:0 0 14px}p.lead{font-size:17px;color:#394f69;max-width:53em}
+h2,h3,section,.box,details{scroll-margin-top:22px}
+.box,.diagram,.codeblock,details{border:1px solid #d4dfe9;border-radius:12px;padding:21px 24px;background:#fff;margin:19px 0;min-width:0}
+.box{box-shadow:0 3px 10px #15335405}.box>:last-child,details>:last-child{margin-bottom:0}
+.eyebrow,.lil{letter-spacing:1.2px}.eyebrow{display:flex;align-items:center;gap:10px}.eyebrow:before{content:'';width:24px;height:2px;background:#117b73}
+.row,.group,.refs{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.row{justify-content:space-between;gap:12px}.refs{font-size:13px;color:var(--muted);margin:10px 0 18px;line-height:1.7}
+.badge{display:inline-block;font-weight:600;font-size:12px;letter-spacing:.4px;color:#075f58;background:#e1f6ef;border-radius:5px;padding:2px 9px}
+.badge.sim{background:#fff2d6;color:#81500a}.badge.src{background:#e9f0ff;color:#174697}
+button,select,input{font-family:inherit;font-size:14px;color:var(--ink)}button,select{padding:7px 12px;border-radius:7px;background:white;border:1px solid #c6d4e4;line-height:1.5;cursor:pointer}
+button:hover,select:hover{border-color:#336fd0;color:var(--blue)}
+button[aria-pressed=true],button.chosen{background:#1853bf;border-color:#1853bf;color:white}
+:focus-visible{outline:3px solid #ed9018;outline-offset:3px}input{accent-color:#1853bf}input[type=range]{max-width:100%;vertical-align:middle}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;margin:12px 0}
+.duo>div{min-width:0}.panel{padding:15px 17px;background:#f3f7fc;border-radius:8px;min-width:0}
+.panel>p:last-child{margin:0}
+.mini,figcaption,small{font-size:13px;color:var(--muted);line-height:1.75}.mini{margin:8px 0}
+#expr{font:600 clamp(17px,1.9vw,25px)/1.65 var(--mono);margin:15px 0 12px;letter-spacing:-.4px;color:#102440}
+mark{background:#d2f1e7;color:#005c4d;padding:2px;border-radius:4px}#meaning{border-left:3px solid #00967c;padding:6px 14px;line-height:1.7;font-size:15px}
+.statusline{border-top:1px solid var(--border);padding-top:12px;margin-top:16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;font:13px/1.65 var(--mono);color:#33516b}
+.codeblock{padding:0;overflow:hidden}.filename{padding:10px 70px 10px 14px;line-height:1.55;letter-spacing:0;background:#fff;min-height:41px;color:var(--muted)}
+pre{border:none;border-radius:0;padding:16px;font-size:13px;white-space:pre;overflow:auto;tab-size:4;background:#edf3f8}
+.copy-btn{top:6px;right:7px}.tablewrap,.wide{overflow:auto;margin:15px 0;max-width:100%}.wide{margin:0}.wide svg{min-width:630px}
+table{margin:0;background:#fff;min-width:520px;line-height:1.7}th,td{padding:10px 13px;border-color:#dce5ef}td:first-child{font-weight:600;color:#14375b}
+td code{border:0;background:#eff5fa}th{background:#e6eff9}tr:nth-child(even) td{background:#fafdff}
+.callout{line-height:1.85;padding:15px 19px;background:#e7f1ff}.callout.warn{background:#fff6df;border-color:#ce8319}
+details{padding:0 16px 14px;margin:11px 0}details:not([open]){padding-bottom:0}summary{cursor:pointer;font-size:15px;font-weight:600;color:#154c96;padding:12px 0}
+ol{padding-left:22px}li{margin:7px 0}#backTop{font-size:20px;border-radius:14px}#backTop:hover{color:#fff}.aside .mini{font-size:12px}
+@media(min-width:1550px){main{padding-inline:52px}}
+@media(max-width:1050px){main{padding-inline:24px}.duo{grid-template-columns:1fr}}
+@media(max-width:900px){nav#toc{position:sticky;top:0;z-index:10;display:flex;overflow-x:auto;flex-direction:row;align-items:center;border-bottom:1px solid #d2ddeb;padding:5px 12px;gap:2px;background:#fffffff5}nav#toc .brand,.aside{display:none}nav#toc a{white-space:nowrap;flex-shrink:0;padding:7px;font-size:13px;gap:6px}#article{margin:0}h2,h3,section,.box,details{scroll-margin-top:70px}.hero{padding-top:0}main{padding-top:27px}.duo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:735px){body{font-size:15px}.duo{grid-template-columns:1fr}.box{padding:15px}main{padding-inline:15px}.hero,section{padding-bottom:25px}section{padding-top:28px}h3{font-size:19px;margin-top:27px}.bar{grid-template-columns:74px 1fr 76px;font-size:11px;gap:4px;padding:6px 1px}.lanes{gap:3px}.lanes button{font-size:11px}.lane small{font-size:10px}.panel{padding:12px}.inst{font-size:12px}.statusline{font-size:12px}.eyebrow{font-size:11px;letter-spacing:.45px}.row{gap:6px}.mini{font-size:12px}.flow button{min-width:80px}#backTop{bottom:10px;right:10px;width:36px;height:36px}.steps button{padding:6px 8px}button,select{font-size:13px}.tablewrap{font-size:13px}nav#toc a{margin-inline:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{*{print-color-adjust:exact}#meter,#toc,#backTop,.copy-btn,.aside{display:none!important}#article,main{margin:0;padding:0}body{font-size:10pt;background:white}section{break-before:page}.box,.codeblock,.tablewrap,details,.diagram{break-inside:avoid}.tablewrap,.wide,pre{overflow:visible;white-space:pre-wrap}.wide svg,table{min-width:0}h2,h3{break-after:avoid}}
+
+body{background:#f8fafc;color:#22334b}main{max-width:1130px}h1{font-size:clamp(36px,4.2vw,61px);line-height:1.2}h1 span{display:block;font-size:.66em;letter-spacing:-.035em;margin-top:.24em}
+.reporttop{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}.reporttop small{font:12px var(--mono)}
+#toc a{border-left:0}nav#toc a em{color:#526b87}nav#toc .brand{letter-spacing:-.6px}.hero{padding-bottom:30px}
+.map{margin:24px 0 12px;background:#fff;border:1px solid #d6e1ed;border-radius:10px;padding:22px}
+.maphead{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.maphead b{font-size:18px}.line{padding:13px 14px;border-radius:7px;background:#edf3f9;font:15px/1.55 var(--mono);overflow:auto;white-space:pre;margin:14px 0}
+.line mark{background:#b9f0e1;color:#005449;padding:3px}.chain{display:flex;gap:14px;align-items:center;justify-content:space-between;margin:9px 0}
+.chain div{flex:1;font:600 14px/1.75 var(--mono);color:#153c7c;padding:6px 0}
+.chain i{color:#617fa5;font-style:normal}.chain small{display:block;font:12px/1.6 var(--sans);color:#46617f}
+.seq{padding-left:0;list-style:none;counter-reset:stage;margin:20px 0}
+.seq li{position:relative;padding:0 0 21px 45px;counter-increment:stage;margin:0}
+.seq li:before{position:absolute;content:counter(stage,decimal-leading-zero);top:0;left:0;background:#e5efff;color:#1549a8;border:1px solid #c7dbfd;border-radius:50%;width:31px;height:31px;font:600 12px/31px var(--mono);text-align:center}
+.seq li:not(:last-child):after{content:'';position:absolute;left:16px;top:34px;height:calc(100% - 34px);border-left:1px solid #c8d7eb}
+.seq li:last-child{padding-bottom:0}.seq li>div{font-size:15px;line-height:1.8;margin-top:4px}.seq li b a{font-size:13px;font-weight:500}
+blockquote{background:#edf8f6;padding:14px 18px;border-left:3px solid #108171;margin:18px 0}
+tr td:first-child{min-width:114px}td{font-size:14.5px}th{color:#183e70}table td a{font-size:13px}
+.lens{display:flex;height:16px;overflow:hidden;border-radius:4px;margin:15px 0 7px}.lens span:first-child{background:#087f70}.lens span:last-child{background:#6493dc}
+details .codeblock{box-shadow:none}summary{padding-block:14px}.filename a{display:inline-block;max-width:100%}.refs a{padding-right:4px}
+p{line-height:1.93}.foot{padding:20px 0;border-top:1px solid #d5e2ed}
+@media(max-width:735px){.chain{display:grid;grid-template-columns:1fr 1fr;gap:6px}.chain i{display:none}.map{padding:15px} .seq li{padding-left:39px} .line{font-size:13px;white-space:pre-wrap;overflow-wrap:normal}.line mark{white-space:nowrap}h1{font-size:35px}.refs{gap:6px} .reporttop small{font-size:11px}}
+@media print{#article section{break-before:auto;border-top:1px solid #d6e1ed}table{min-width:0}td,th{font-size:10pt;line-height:1.4}tr{break-inside:avoid}details{break-inside:auto}.tablewrap{break-inside:auto}.map{break-inside:avoid}.refs a{font-size:9pt}}
+</style></head><body>
+<div id="meter"></div><nav id="toc" aria-label="章节导航"><div class="brand"><div class="mark"><i></i><i></i><i></i></div>CUDA Explorer</div>
+<a href="#top"><em>00</em>报告摘要</a><a href="#stack"><em>01</em>全站架构</a><a href="#client"><em>02</em>前端与首屏</a><a href="#build"><em>03</em>编译与映射</a><a href="#run"><em>04</em>GPU 执行链</a><a href="#view"><em>05</em>可视化与追踪</a><a href="#ops"><em>06</em>部署与 AI 接口</a><a href="#lessons"><em>07</em>设计取舍与阅读顺序</a><a href="#evidence"><em>§</em>证据与范围</a>
+<div class="aside"><b>架构研究 · 原版网站</b><br>ademeure/cudaexplorer<br>revision　30e8390<br>2026.12.27</div></nav>
+<div id="article"><main>
+<header id="top" class="hero"><div class="reporttop"><div class="eyebrow">SOURCE STUDY　 /　软件架构分析</div><small>01　·　2026.12.27</small></div>
+<h1>CUDA Explorer<span>一个浏览器里的 GPU 开发环境是怎样做成的？</span></h1>
+<p class="lead">点一下 CUDA 源码里的 <code>threadIdx.x</code>，右侧汇编就能亮起对应的指令。浏览器怎么知道该亮哪一行？如果编译器已经把变量优化掉了，页面还能定位到多细？从这两个问题看原站的前端、编译服务、执行系统和可视化。</p>
+<div class="map">
+<div class="maphead"><b>先看原站回传的一条真实关联</b><span class="badge ">公开访客页 · 数据摘录</span></div>
+<div class="line">int i = blockIdx.x * blockDim.x + <mark>threadIdx.x</mark>;</div>
+<div class="chain"><div><small>原文件</small>第 11 行</div><i>→</i><div><small>拆分后的子表达式</small>part_idx = 3</div><i>→</i><div><small>编译用临时源码</small>第 14 行</div><i>→</i><div><small>函数内指令偏移</small>0x0010</div></div>
+<div class="duo"><div class="panel"><div class="lil">PTX　/　虚拟指令</div><code>mov.u32 %r4, %tid.x</code></div><div class="panel"><div class="lil">SASS　/　目标指令</div><code>S2R R7, SR_TID.X</code></div></div>
+<div class="mini">取自原站首屏内嵌的 guest_kernel.json。第 3 节逐字段还原这条关联。</div></div>
+<p><b>原站给每次构建、执行和观测留下了可关联的记录。</b>编译服务保留表达式和指令的对应关系，GPU 服务记录某个版本用什么输入跑出了什么，浏览器再按表达式编号、指令地址或运行 ID 把视图连接起来。这也解释了为什么同一份结果可以被网页、终端和 AI 共同使用。</p>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://www.cudaexplorer.com/ide/">原站 IDE<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/tree/30e8390b813e60d0a82d1a1cb873379724b88dbc">研究版本 30e8390<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md">作者的架构说明<span aria-hidden="true"> ↗</span></a>　<a href="#build">直接读编译与映射 ↓</a></div>
+<p class="mini">范围为上游原站。源码以固定提交为准，站点行为来自一次匿名页面读取。两种证据分别标明，线上部署的确切提交未公开核实。</p>
+</header><section id="stack"><div class="eyebrow">01　/　全站架构</div><h2>网页背后有三类服务</h2><p>把原站想成一个远程开发环境。用户浏览器负责编辑、选择、布局和绘图。服务器负责调用工具链、保存工作区、调度实验。真正接触 GPU 的是独立执行进程。把核函数编译成机器码和在 GPU 上执行机器码是两次不同的操作，这个边界决定了整个产品的部署方式。</p>
+<figure class="diagram"><div class="wide"><svg id="svg-stack" viewBox="0 0 960 440" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif">
+      <defs>
+        <marker id="stack-arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+        </marker>
+        <marker id="stack-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#059669"/>
+        </marker>
+        <marker id="stack-arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#d97706"/>
+        </marker>
+      </defs>
+      <rect x="0.5" y="0.5" width="959" height="439" fill="#ffffff" stroke="#e2e8f0"/>
+      <path d="M 260 175 H 315 V 90 H 362" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#stack-arrow-green)"/>
+      <path d="M 260 225 H 315 V 322 H 362" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#stack-arrow-amber)"/>
+      <path d="M 600 300 H 650 V 175 H 692" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#stack-arrow-blue)"/>
+      <path d="M 600 330 H 692" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#stack-arrow-green)"/>
+      <text x="267" y="120" font-size="16" fill="#475569" text-anchor="middle">查询指令</text>
+      <text x="267" y="300" font-size="16" fill="#475569" text-anchor="middle">GPU 作业</text>
+      <text x="646" y="160" font-size="16" fill="#475569" text-anchor="middle">执行</text>
+      <text x="646" y="354" font-size="16" fill="#475569" text-anchor="middle">执行</text>
+      <rect x="30" y="140" width="230" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="145" y="180" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="middle">KernelScope</text>
+      <text x="145" y="208" font-size="16" fill="#475569" text-anchor="middle">端口 8764</text>
+      <text x="145" y="236" font-size="16" fill="#475569" text-anchor="middle">Monaco · JS · Python</text>
+      <rect x="370" y="40" width="230" height="100" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+      <text x="485" y="80" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="middle">ISA Viewer</text>
+      <text x="485" y="108" font-size="16" fill="#475569" text-anchor="middle">端口 8765 · 查询指令</text>
+      <rect x="370" y="275" width="230" height="100" rx="10" fill="#fefce8" stroke="#d97706" stroke-width="1.5"/>
+      <text x="485" y="315" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="middle">KernelBox</text>
+      <text x="485" y="343" font-size="16" fill="#475569" text-anchor="middle">端口 8766 · MCP + C worker</text>
+      <rect x="700" y="130" width="220" height="90" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="810" y="168" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="middle">本地 GPU</text>
+      <text x="810" y="196" font-size="16" fill="#475569" text-anchor="middle">本机 CUDA 设备</text>
+      <rect x="700" y="280" width="220" height="90" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+      <text x="810" y="318" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="middle">Modal GPU</text>
+      <text x="810" y="346" font-size="16" fill="#475569" text-anchor="middle">云端远程 GPU</text>
+    </svg></div><figcaption>图 1　逻辑关系与原版单机模式的常用端口。浏览器中的 Monaco 与服务端 Python 共同构成 KernelScope 的用户体验。公开部署在这些服务前面还有统一入口。</figcaption></figure>
+<div class="tablewrap"><table><thead><tr><th>模块与主要语言</th><th>它掌握什么</th><th>对外提供什么</th></tr></thead><tbody><tr><td>KernelScope<br>JavaScript、Python</td><td>源文件、版本、编辑状态、构建记录与展示所需的索引。</td><td>浏览器 IDE、HTTP 操作及面向 Agent 的 MCP 工具。</td></tr><tr><td>ISA Viewer<br>JavaScript、Python、Rust</td><td>各架构指令的编码描述、样本、校验清单和查询索引。</td><td>指令字段、可用变体、编码实验和按架构检索。查资料时不用占 GPU。</td></tr><tr><td>KernelBox<br>Python、C</td><td>执行任务、输入缓冲区、候选与参考版本、设备会话和调度队列。</td><td>通过 MCP 提供运行、计时、对照、分析等能力。C worker 与 NVIDIA 驱动交互。</td></tr></tbody></table></div>
+<h3>从目录判断一项功能应该放在哪里</h3>
+<div class="tablewrap"><table><thead><tr><th>上游源码入口</th><th>实现职责与依赖方向</th></tr></thead><tbody><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/development.md#L11-L21">studio/kernelscope/webui/<span aria-hidden="true"> ↗</span></a></td><td>完整 IDE 的 HTML、CSS 和 JavaScript。仓库还有 scripts/editor/ 离线编辑器，以及 sass-isa/viewer/ 指令站。它们有各自的启动和浏览器测试入口。</td></tr><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/pipeline.py#L1-L14">lineinfo_split/<span aria-hidden="true"> ↗</span></a></td><td>KernelScope 的 Python 包。除 HTTP 服务，还组织 CUDA 拆分、编译、等价性检查、指令映射、运行计划和插桩。</td></tr><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L124-L139">studio/kerneltools/<span aria-hidden="true"> ↗</span></a></td><td>两个应用共同使用的 SASS 编辑、批处理工作流、GPU 清单与 A/B 判定。它不反向导入两个应用。</td></tr><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/cudaparsers/README.md">cudaparsers/<span aria-hidden="true"> ↗</span></a></td><td>Rust 解析 CUBIN 和 fatbin。Python 能通过只读 C ABI 获取结构，编辑路径可调用 cuda-edit 子进程。</td></tr><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/sass-isa/viewer/README.md#L20-L38">sass-isa/<span aria-hidden="true"> ↗</span></a></td><td>指令的编码与解码、调度辅助、架构描述和 ISA Viewer。它还给编辑与插桩提供底层能力。</td></tr><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L129-L143">numscope/ 与 torchgraph/<span aria-hidden="true"> ↗</span></a></td><td>NumScope 比较数组的数值误差。TorchGraph 可把 PyTorch 的 ATen 算子图、可编辑代码和输入数据带到实验环境。</td></tr><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L159-L179">Rust 与 C 原生层<span aria-hidden="true"> ↗</span></a></td><td>regflow 求寄存器活跃性，tracedec 解码追踪环形缓冲，cfgwalk 与 stallwalk 遍历控制流及检查调度。C worker 负责设备执行。</td></tr><tr><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L270-L289">core/rsi_core/<span aria-hidden="true"> ↗</span></a></td><td>统一路径解析、架构名称、工具调用和通信。上层对未知架构或不匹配的格式明确报错。</td></tr></tbody></table></div>
+<p><b>为何要跨这么多语言？</b>浏览器需要低延迟响应选择，Python 适合编排几十种操作及外部进程，Rust 适合处理二进制格式和反复遍历的分析任务，C 方便直接使用驱动接口。跨语言也有成本，所以在源码里会反复看到版本号、格式检查和构建指纹。</p>
+<div class="callout"><b>阅读时分清两个“编译器”。</b>NVCC、NVRTC、PTXAS、nvdisasm 是 NVIDIA 工具链的一部分。这个项目还实现了自己的非官方 SASS 汇编与分析工具。二者协作，分别完成从 CUDA 到目标代码、对已生成指令的解释和局部改写。</div>
+</section><section id="client"><div class="eyebrow">02　/　前端与首屏</div><h2>原站首屏怎样装进一个复杂的 IDE？</h2><p>主界面走的是 HTML 壳、分文件 JavaScript、CSS 与 Monaco Editor 的组合。固定版本的 <code>webui/</code> 目录中，排除 vendor 后有 235 个受 Git 管理的 JS 文件。这个数字描述源码组织；浏览器实际发出的请求数要看服务器如何组装页面。</p>
+<h3>2.1　把很多源文件组成少量可缓存的响应</h3>
+<p>打开 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/index.html#L1111-L1119">index.html 的末尾<span aria-hidden="true"> ↗</span></a>，可以看到依次加载的 <code>app_source.js</code>、<code>app_state.js</code>、<code>app_sass.js</code> 等脚本。服务器的 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/shellpack.py#L1-L18">shellpack.py<span aria-hidden="true"> ↗</span></a> 会把连续的脚本和样式打成组，按原顺序执行，用内容标识做缓存键。它特意保留切分点，让前一包到达后就能开始执行。</p>
+<div class="box"><div class="row"><b>匿名访问公开 IDE 时，HTML 里已经有什么？</b><span class="badge ">页面实查</span></div>
+<div class="tablewrap"><table><thead><tr><th>现场观察</th><th>对应实现</th><th>为什么要这样安排</th></tr></thead><tbody><tr><td>5 个带 src 的脚本标签</td><td>4 个 pack.js 与 1 个 cpplang.js</td><td>服务端整合本地资源。此处只统计首份 HTML，后续懒加载的请求另计。</td></tr><tr><td>41 条预置回复</td><td>ks-boot-replies 内的 replies 数组</td><td>访客预览的配置、目录、示例和分析记录可由 HTML 直接提供，减少跨网络的串行等待。</td></tr><tr><td>guest_kernel.json</td><td>lineinfo-split/artifact@1</td><td>首屏能展示已经编译好的示例，以及它的源码、表达式和多种指令视图。</td></tr><tr><td>独立的追踪记录</td><td>lineinfo-split/trace@1 与 tdiff@1</td><td>页面可以立即回放已有结果。看到时间线本身无法证明本次访问刚跑了一次 GPU。</td></tr></tbody></table></div>
+<p class="mini">一次访问 www.cudaexplorer.com/ide/ 的静态响应计数。公开站按访问身份和版本可能变化。没有发起登录、构建或 GPU 作业。</p></div>
+<p>这里的预置有严格边界。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/bootreplies.js#L1-L20">bootreplies.js<span aria-hidden="true"> ↗</span></a> 只给带预览标记的页面匹配受支持的读请求，检查方法、路径和请求体，每条记录只用一次，还有时间窗口。读取预览与编辑后的真实请求必须分开，否则页面可能一直显示样板数据。</p>
+<h3>2.2　Monaco 管源码，业务代码管选择和版本</h3>
+<div class="codeblock"><div class="filename"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/srcview.js#L193-L198">srcview.js　·　建立 CUDA 编辑器<span aria-hidden="true"> ↗</span></a></div><pre><code>      await css;
+      MO = monaco;
+      defineCuda();
+      defineTheme();
+      editor = MO.editor.create(host, {
+        value: &quot;&quot;, language: &quot;cuda&quot;, theme: KSettings.monaco.themeName(),</code></pre></div>
+<p>Monaco 的 <b>model</b> 是带内容和撤销记录的文档，<b>editor</b> 是看这份文档的窗口。原站按构建对象和文件登记 model，切换 kernel 时可以保留改动和撤销栈。高亮、行号和角色标记分别放进多个 decorations 集合，改变标记无需改动源文件。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/srcview.js#L1-L20">模型登记<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/srcview.js#L217-L226">装饰集合<span aria-hidden="true"> ↗</span></a></p>
+<h3>2.3　面板如何共享状态，又不互相控制？</h3>
+<p><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/panes.js#L1-L14">Panes<span aria-hidden="true"> ↗</span></a> 把面板注册、停靠、尺寸、布局、指令显示和高亮组织成共享接口。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/kstate.js#L1-L24">KState<span aria-hidden="true"> ↗</span></a> 提供响应式信号、按键合并的绘制调度、按键更新 DOM 和事件委托。不同模块也保留自己的局部状态。从这些文件可以直接看到前端怎样处理高频交互。</p>
+<div class="codeblock"><div class="filename"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/kstate.js#L11-L20">kstate.js　·　同一帧内，后来的同键任务覆盖前一个<span aria-hidden="true"> ↗</span></a></div><pre><code>  function schedule(key, fn) {
+    PENDING.set(key, fn);
+    if (rafId) return;
+    const run = () =&gt; {
+      rafId = 0;
+      const jobs = [...PENDING.values()];
+      PENDING.clear();
+      for (const job of jobs) job();
+    };
+    if (typeof requestAnimationFrame === &quot;function&quot;) rafId = requestAnimationFrame(run);</code></pre></div>
+<p>假设鼠标在一帧内划过五个位置，把五次重绘都排队会浪费时间。这里先按 key 写入 Map，浏览器准备绘制下一帧时再集中处理。不同 key 的任务能并存，同一个 key 只保留最后一次。这个策略适合可丢弃的绘制刷新，不能拿来丢掉需要逐条保存的实验记录。</p>
+</section><section id="build"><div class="eyebrow">03　/　编译与映射</div><h2>Build 如何把一个子表达式定位到机器指令？</h2><p>这是我认为最值得学习的部分。常规编译器能告诉你一条指令大约来自哪一行。可一行 CUDA 里可能同时有寻址、读内存、乘法、加法和写回。用户点的是其中的一个词。原版为了得到更细的位置，主动变换输入，再检查变换有没有改变生成的程序。</p>
+<h3>3.1　一条构建请求经过哪些边界？</h3>
+<div class="codeblock"><div class="filename"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/livebuild.js#L1168-L1172">livebuild.js　·　单文件 recompile 与多文件 project_build 分流<span aria-hidden="true"> ↗</span></a></div><pre><code>      resp = await (typeof BuildProfile !== &quot;undefined&quot; ? BuildProfile.fetch : fetch)(projCtx ? &quot;api/project_build&quot; : &quot;api/recompile&quot;, {
+        method: &quot;POST&quot;, headers: { &quot;Content-Type&quot;: &quot;application/json&quot;, ...stepNoted() },
+        body: JSON.stringify(body) });
+      p = await resp.json();
+      status = resp.status;</code></pre></div>
+<ol class="seq"><li><b>浏览器快照</b><div>编辑器把源码和操作条件序列化成 JSON。服务返回后，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/livebuild.js#L1316-L1336">过期检查<span aria-hidden="true"> ↗</span></a> 判断响应还能不能覆盖当前视图。即使旧构建成功了，也不应把它贴在新源码旁边。</div></li><li><b>HTTP 入口</b><div>服务以 Python 标准库 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/server.py#L506-L514">ThreadingHTTPServer<span aria-hidden="true"> ↗</span></a> 为基础，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/handler.py#L1717-L1750">LiveHandler<span aria-hidden="true"> ↗</span></a> 解析请求，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/op_table.py#L128-L141">操作表<span aria-hidden="true"> ↗</span></a> 把 recompile 映射给 _op_recompile。HTTP 接待与编译分属两层。</div></li><li><b>按对象调度</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/dispatch.py#L772-L793">DispatchMixin.dispatch<span aria-hidden="true"> ↗</span></a> 负责接纳、限制与分派。针对同一构建对象或项目目标的操作通过 lane 串行协调，不必给整个站点加一把锁。每条工作通道可复用已启动的子进程，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/worker_pool.py#L1-L12">池管理器<span aria-hidden="true"> ↗</span></a> 负责限制数量和常驻内存。</div></li><li><b>构建与存储</b><div>没有直接使用缓存时，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/recompile.py#L659-L676">recompile.py<span aria-hidden="true"> ↗</span></a> 调用 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/pipeline.py#L577-L609">pipeline.build_artifact<span aria-hidden="true"> ↗</span></a>，组织编译、反汇编和视图。最终由专门的写入路径处理版本与历史。</div></li></ol>
+<details><summary>图 2　·　nvcc、PTX、ptxas 和 nvdisasm 的分工</summary><figure class="diagram"><div class="wide"><svg id="svg-build" viewBox="0 0 960 440" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif">
+      <defs>
+        <marker id="build-arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+        </marker>
+        <marker id="build-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#059669"/>
+        </marker>
+        <marker id="build-arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+        </marker>
+        <marker id="build-arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#d97706"/>
+        </marker>
+      </defs>
+      <rect x="0.5" y="0.5" width="959" height="439" fill="#ffffff" stroke="#e2e8f0"/>
+      <text x="430" y="48" font-size="16" font-weight="bold" fill="#059669">主机路径（Host）</text>
+      <text x="430" y="278" font-size="16" font-weight="bold" fill="#2563eb">设备路径（Device）</text>
+      <path d="M 170 215 H 232" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#build-arrow-gray)"/>
+      <path d="M 370 195 H 400 V 95 H 422" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#build-arrow-green)"/>
+      <path d="M 370 235 H 400 V 320 H 422" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#build-arrow-blue)"/>
+      <path d="M 650 95 H 712" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#build-arrow-green)"/>
+      <path d="M 550 320 H 592" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#build-arrow-blue)"/>
+      <path d="M 710 320 H 752" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#build-arrow-amber)"/>
+      <path d="M 845 352 V 380" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#build-arrow-gray)"/>
+      <text x="200" y="205" font-size="16" fill="#475569" text-anchor="middle">编译</text>
+      <rect x="30" y="180" width="140" height="70" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+      <text x="100" y="222" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="middle">.cu 源码</text>
+      <rect x="240" y="170" width="130" height="90" rx="10" fill="#fefce8" stroke="#d97706" stroke-width="1.5"/>
+      <text x="305" y="205" font-size="18" font-weight="bold" fill="#0f172a" text-anchor="middle">nvcc</text>
+      <text x="305" y="233" font-size="16" fill="#475569" text-anchor="middle">编译驱动</text>
+      <rect x="430" y="60" width="220" height="70" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+      <text x="540" y="88" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">Host 编译</text>
+      <text x="540" y="114" font-size="16" fill="#475569" text-anchor="middle">生成 CPU 目标代码</text>
+      <rect x="720" y="60" width="210" height="70" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="825" y="88" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">主机链接成程序</text>
+      <text x="825" y="114" font-size="16" fill="#475569" text-anchor="middle">在 CPU 上运行</text>
+      <rect x="430" y="288" width="120" height="64" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="490" y="314" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">PTX</text>
+      <text x="490" y="338" font-size="16" fill="#475569" text-anchor="middle">中间表示</text>
+      <rect x="600" y="288" width="110" height="64" rx="10" fill="#fefce8" stroke="#d97706" stroke-width="1.5"/>
+      <text x="655" y="314" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">ptxas</text>
+      <text x="655" y="338" font-size="16" fill="#475569" text-anchor="middle">汇编</text>
+      <rect x="760" y="288" width="170" height="64" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+      <text x="845" y="314" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">CUBIN</text>
+      <text x="845" y="338" font-size="16" fill="#475569" text-anchor="middle">包含 SASS</text>
+      <rect x="760" y="388" width="170" height="42" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+      <text x="845" y="415" font-size="16" fill="#0f172a" text-anchor="middle">nvdisasm 反汇编</text>
+    </svg></div><figcaption>图 2　完整 CUDA 程序的一条常见编译路线。设备镜像可打包进主机目标文件，反汇编只用于观察。KernelScope 也可直接分析设备产物。</figcaption></figure><p>CUDA 源码是人的输入。PTX 是虚拟指令表示。ptxas 为目标架构生成设备二进制，CUBIN 中包含代码、常量和元数据。SASS 是我们读这些目标指令时看到的汇编形式。nvdisasm 负责把指令解码成文本，cuobjdump 还可读资源信息。跨编译单元的设备符号可以交给 nvlink 做设备链接。NVRTC 则为程序提供运行时编译入口。</p><p>上游有 NVRTC 编译及预览路径，常规分阶段构建使用 nvcc 和 nvdisasm。看到多个视图不代表可以取得 NVIDIA 编译器的全部内部优化过程。</p><div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html">NVIDIA · 编译驱动<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://docs.nvidia.com/cuda/cuda-binary-utilities/index.html">二进制工具<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/pipeline.py#L598-L609">预览分支<span aria-hidden="true"> ↗</span></a></div></details>
+<h3>3.2　让编译器替 IDE 生成更细的坐标</h3>
+<p><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/split_nodes.py#L1-L16">split_nodes.py<span aria-hidden="true"> ↗</span></a> 使用 Clang 的 Python 绑定理解语法树。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/splitter.py#L1-L7">splitter.py<span aria-hidden="true"> ↗</span></a> 把可处理的子表达式拆到各自的行，记录它们来自原文的哪个区间、拆分后在哪一行、读了哪些临时值。碰到不认识的语法时保留原文。拆分必须留意数据类型、求值条件和可写位置，否则改变代码结构就可能改变计算结果。</p>
+<div class="codeblock"><div class="filename">访客示例节选　·　上行为原文第 11 行，下行为拆分文件第 14 行</div><pre><code>int i = blockIdx.x * blockDim.x + threadIdx.x;
+unsigned int t3 = threadIdx.x;  // threadIdx.x</code></pre></div>
+<p>现在用真实的 <code>guest_kernel.json</code> 把三个数组连接起来。这里精简了字段，位置和值保持原样。临时变量 t3 只是拆分时使用的名字，最后的机器寄存器分配给了 R7。</p>
+<div class="codeblock"><div class="filename">① parts 中的一项　·　原文位置、临时名字和拆分位置</div><pre><code>{
+  &quot;part_idx&quot;: 3,
+  &quot;file&quot;: &quot;guest_kernel.cu&quot;,
+  &quot;start_line&quot;: 11,
+  &quot;start_col&quot;: 39,
+  &quot;end_col&quot;: 50,
+  &quot;text&quot;: &quot;threadIdx.x&quot;,
+  &quot;temp&quot;: &quot;t3&quot;,
+  &quot;out_line&quot;: 14,
+  &quot;read_by&quot;: [
+    4
+  ]
+}</code></pre></div>
+<div class="codeblock"><div class="filename">② 同一函数的 ptx_insns 与 split_insns　·　各摘一条</div><pre><code>{
+  &quot;line&quot;: 14,
+  &quot;src_line&quot;: 11,
+  &quot;part&quot;: 3,
+  &quot;ptx&quot;: &quot;mov.u32 %r4, %tid.x&quot;
+}
+{
+  &quot;addr&quot;: 16,
+  &quot;line&quot;: 14,
+  &quot;src_line&quot;: 11,
+  &quot;part&quot;: 3,
+  &quot;sass&quot;: &quot;S2R R7, SR_TID.X&quot;,
+  &quot;dests&quot;: [
+    &quot;R7&quot;
+  ]
+}</code></pre></div>
+<p>两条指令的 <code>part</code> 都是 3，连接到 <code>part_idx = 3</code>。<code>src_line</code> 指向原来的第 11 行，<code>line</code> 指向拆分文件的第 14 行。<code>addr = 16</code> 就是十六进制的 0x10。页面能找到源码里的一个词，靠的是已经生成的结构化对应关系。寄存器名、指令名和源码变量名无需相同。</p>
+<div class="map"><div class="maphead"><b>原站样例到底映射到了多细？</b><span class="badge src">functions → attribution</span></div>
+<div class="lens"><span style="width:29.1667%"></span><span style="flex:1"></span></div><div class="row mini"><b style="color:#087264">14 条　可定位到子表达式</b><b style="color:#275998">34 条　仅可定位到项目源码行</b></div>
+<p class="mini">原站这一个函数的归因统计共 48 条指令。不要拿含标签的列表项数量代替指令数量，也不要把这里的比例推到别的 kernel。</p></div>
+<h3>3.3　如果拆分改变了机器码，映射还可信吗？</h3>
+<p>例如临时变量可能影响舍入或优化机会，使编译器生成不同的寄存器和调度。原版会把原始和拆分后的程序在受控条件下编译，比较指令文本、编码及需要纳入验证的二进制节。验证失败时会尝试保守地减少拆分，必要时保留原文。<b>原站这份样例的 equivalence.identical 为 true。</b>这只说明映射所依据的构建通过了对应检查，不能推出算法本身正确。</p>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/verify_tree.py#L492-L512">整棵源码树的验证<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/verify_equiv.py#L37-L64">等价性报告结构<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/pipeline.py#L540-L554">中间结果的字段<span aria-hidden="true"> ↗</span></a></div>
+<h3>3.4　为什么界面可以先出 SASS，再补细节？</h3>
+<div class="tablewrap"><table><thead><tr><th>分阶段构建</th><th>可以展示什么</th><th>服务如何避免误用</th></tr></thead><tbody><tr><td>A · 原始构建</td><td>先显示真实的原版反汇编。</td><td>暂存到 .fast.json，verified 为 false，parts 尚为空。</td></tr><tr><td>B · 细分与验证</td><td>并行准备拆分和验证，可能先发布部分视图，再发布验证结论。</td><td>通过 token 区分构建。build_watch 持有等候请求，有新事件再响应。</td></tr><tr><td>正式发布</td><td>进入可用的构建记录与版本历史。</td><td>先暂存记录，处理旧补丁、CUBIN 和内联 SASS 状态，最后才让新 JSON 可见。</td></tr></tbody></table></div>
+<p>这个设计同时解决两件事。用户不用等最慢的分析结束才得到反馈，依赖最终二进制的操作也不会在新旧记录混搭的状态下继续。若升级过程中工作进程丢失，服务仍能从磁盘上的待升级标记看出这次构建没有完成。</p>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/phased.py#L1-L18">两阶段控制<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/build_watch.py#L1-L11">进度通道<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/recompile_persist.py#L1-L8">写入顺序<span aria-hidden="true"> ↗</span></a></div>
+<h3>3.5　为什么源码里可以直接写 __sass__？</h3>
+<p>原站的访客示例还有一个普通 CUDA 教程里不常见的结构。它把手写的乘法和加法放入 <code>__sass__</code> 块，用 <code>in</code>、<code>inout</code> 声明输入与读写关系，另有一段 CUDA 参考代码。这里的扩展语法由项目自己的工具处理。</p>
+<p>在编译前，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/inline_sass_build.py#L1-L8">预处理器<span aria-hidden="true"> ↗</span></a> 会先把手写块换成编译器能接受的标记结构，并保存清单。随后引擎在编译产物中匹配标记、绑定操作数并生成补丁。界面还要还原作者写下的文本，并把源码位置重新映射回去。这样，浏览器显示的是用户编辑的代码，底层可以使用为了分析而变换过的代码。</p>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/inline_sass/__init__.py#L1-L1">改写、匹配与绑定<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/inline_sass_apply.py#L1-L10">补丁写回和验证<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/studio.md#L41-L48">和参考实现对照<span aria-hidden="true"> ↗</span></a></div>
+</section><section id="run"><div class="eyebrow">04　/　GPU 执行链</div><h2>Run 怎样从一次点击变成驱动调用？</h2><p>编译好的 CUBIN 还不足以执行。服务需要知道调用哪个函数、分配多大数组、输入怎么填，以及每个线程块有多少线程。原版用 <b>Launch Plan</b> 把这些约定和 CUDA 代码一起版本化，使网页和 AI 能够提交相同的实验。</p>
+<figure class="diagram"><div class="wide"><svg id="svg-sequence" viewBox="0 0 960 528" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="运行请求的跨服务时序" style="width:100%;height:auto;display:block"><defs><marker id="seq0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2563eb"/></marker><marker id="seq1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#047861"/></marker></defs><rect x="1" y="1" width="958" height="526" fill="#ffffff" stroke="#e2e8f0"/><rect x="12" y="16" width="166" height="64" rx="8" stroke="#2563eb" stroke-width="1.5" fill="#eff6ff"/><text x="95" y="42" text-anchor="middle" font-weight="600" font-size="18" fill="#0f172a">浏览器</text><text x="95" y="65" text-anchor="middle" font-size="15" fill="#475569">HTTP / JSON</text><path d="M95 81 V500" stroke="#9aafc9" stroke-dasharray="5 5"/><rect x="207" y="16" width="166" height="64" rx="8" stroke="#2563eb" stroke-width="1.5" fill="#eff6ff"/><text x="290" y="42" text-anchor="middle" font-weight="600" font-size="18" fill="#0f172a">KernelScope</text><text x="290" y="65" text-anchor="middle" font-size="15" fill="#475569">Python 服务</text><path d="M290 81 V500" stroke="#9aafc9" stroke-dasharray="5 5"/><rect x="399" y="16" width="166" height="64" rx="8" stroke="#2563eb" stroke-width="1.5" fill="#eff6ff"/><text x="482" y="42" text-anchor="middle" font-weight="600" font-size="18" fill="#0f172a">KernelBox</text><text x="482" y="65" text-anchor="middle" font-size="15" fill="#475569">MCP 调度</text><path d="M482 81 V500" stroke="#9aafc9" stroke-dasharray="5 5"/><rect x="592" y="16" width="166" height="64" rx="8" stroke="#2563eb" stroke-width="1.5" fill="#eff6ff"/><text x="675" y="42" text-anchor="middle" font-weight="600" font-size="18" fill="#0f172a">C worker</text><text x="675" y="65" text-anchor="middle" font-size="15" fill="#475569">CUDA Driver</text><path d="M675 81 V500" stroke="#9aafc9" stroke-dasharray="5 5"/><rect x="782" y="16" width="166" height="64" rx="8" stroke="#2563eb" stroke-width="1.5" fill="#eff6ff"/><text x="865" y="42" text-anchor="middle" font-weight="600" font-size="18" fill="#0f172a">GPU</text><text x="865" y="65" text-anchor="middle" font-size="15" fill="#475569">设备执行</text><path d="M865 81 V500" stroke="#9aafc9" stroke-dasharray="5 5"/><path d="M95 128 H290" stroke="#2563eb" stroke-width="2" marker-end="url(#seq0)"/><text x="192.5" y="119" text-anchor="middle" font-size="16" fill="#1e293b">api/sassrun</text><path d="M290 179 H482" stroke="#2563eb" stroke-width="2" marker-end="url(#seq0)"/><text x="386.0" y="170" text-anchor="middle" font-size="16" fill="#1e293b">submit_cubin_batch</text><path d="M482 230 H675" stroke="#2563eb" stroke-width="2" marker-end="url(#seq0)"/><text x="578.5" y="221" text-anchor="middle" font-size="16" fill="#1e293b">Unix socket</text><path d="M675 281 H865" stroke="#2563eb" stroke-width="2" marker-end="url(#seq0)"/><text x="770.0" y="272" text-anchor="middle" font-size="16" fill="#1e293b">cuLaunchKernel</text><path d="M865 332 H675" stroke="#047861" stroke-width="2" marker-end="url(#seq1)"/><text x="770.0" y="323" text-anchor="middle" font-size="16" fill="#1e293b">输出 / 计时</text><path d="M675 383 H482" stroke="#047861" stroke-width="2" marker-end="url(#seq1)"/><text x="578.5" y="374" text-anchor="middle" font-size="16" fill="#1e293b">会话结果</text><path d="M482 434 H290" stroke="#047861" stroke-width="2" marker-end="url(#seq1)"/><text x="386.0" y="425" text-anchor="middle" font-size="16" fill="#1e293b">batch_result</text><path d="M290 485 H95" stroke="#047861" stroke-width="2" marker-end="url(#seq1)"/><text x="192.5" y="476" text-anchor="middle" font-size="16" fill="#1e293b">api/run_result</text></svg></div><figcaption>图 3　以返回 pending 的批任务为例。蓝色代表提交，绿色代表结果返回方向。后两项由客户端发起查询，省略查询请求、确认和重试。普通同步返回可省略浏览器轮询。</figcaption></figure>
+<ol class="seq"><li><b>先把“如何运行”变成数据</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/LAUNCH_PLAN.md#L25-L45">上游计划示例<span aria-hidden="true"> ↗</span></a> 为 weighted_sum 设置 N=515、T=128。通过表达式计算出 5 个 block、640 个线程，还指定数组初始化、读回范围和比较容差。这些值能先在 CPU 上预览，用户无需手写一个完整主程序。</div></li><li><b>浏览器提交，KernelScope 整理实验</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/sassedit_press.js#L290-L301">postPress<span aria-hidden="true"> ↗</span></a> 提交 api/sassrun。服务端 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/run/execute.py#L216-L226">op_sassrun<span aria-hidden="true"> ↗</span></a> 进入 run_launch。一次比较可以把参考版本、待测版本和不同输入组成批任务。</div></li><li><b>通过 MCP 跨进程调用</b><div>MCP 是暴露工具和结构化参数的协议。在这里两个后端也用它通信。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/run/execute.py#L840-L852">执行分派<span aria-hidden="true"> ↗</span></a> 将批任务交给执行客户端，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/kbox_batch.py#L789-L797">submit_cubin_batch<span aria-hidden="true"> ↗</span></a> 提交，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/kbox_batch.py#L1029-L1038">batch_result<span aria-hidden="true"> ↗</span></a> 收取结果。</div></li><li><b>KernelBox 选择执行后端</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelbox/python/kernelbox/mcp/sched.py#L1-L6">GPU 调度器<span aria-hidden="true"> ↗</span></a> 管理队列名额，背景批任务可以在批次的条目之间给交互请求让位。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelbox/python/kernelbox/backends.py#L412-L428">get_gpu<span aria-hidden="true"> ↗</span></a> 选择本地或 Modal 后端。排队时间与 GPU 实际运行时间要分开看。</div></li><li><b>原生进程加载与启动</b><div>Python 侧的 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelbox/python/kernelbox/dev.py#L96-L110">KernelSession<span aria-hidden="true"> ↗</span></a> 与 C worker 配合。worker 用 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelbox/src/worker/worker_cache.c#L282-L321">cuModuleLoadData / cuModuleGetFunction<span aria-hidden="true"> ↗</span></a> 加载设备模块并定位函数。普通路径调用 cuLaunchKernel，特殊启动属性走其他分支。</div></li><li><b>浏览器收取结果</b><div>若收到 pending，<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/sassedit_press.js#L174-L197">collectPress<span aria-hidden="true"> ↗</span></a> 按任务 ID 查询 api/run_result。这个层次和 KernelScope 内部的 batch_result 分开，浏览器无需接触底层显存或 GPU 调度凭据。</div></li></ol>
+<div class="codeblock"><div class="filename"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelbox/src/worker/worker_launch_attrs.c#L601-L605">worker_launch_attrs.c　·　普通启动路径，网格、线程块、共享内存、流和参数全部到齐<span aria-hidden="true"> ↗</span></a></div><pre><code>    if (!clustered &amp;&amp; !cooperative &amp;&amp; !with_la) {
+        kernel_pair_open();
+        return cuLaunchKernel(func, gx, gy, gz, bx, by, bz,
+                              smem, stream, kernel_params, extra);
+    }</code></pre></div>
+<h3>两个最容易忽视的工程问题</h3>
+<p><b>如何避免运行了别人刚保存的版本？</b> 同一个名字可能被另一个标签或 AI 更新。调用方可以携带 <code>expect_version</code>，服务端核验即将发送的那份二进制缓冲区。若版本已移走，返回 <code>subject_moved</code>。结果里的 <code>measured_version_id</code> 记录实际测量对象。这个保护需要请求使用它。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/expect_version.py#L1-L17">版本检查<span aria-hidden="true"> ↗</span></a></p>
+<p><b>为什么执行层还有一套二进制协议？</b> Python 给操作定义参数和错误，C worker 则处理设备指针、启动和缓冲区。两边通过 Unix socket 和版本化的 C 结构通信，握手时检查兼容性。这样能独立管理常驻设备进程的生命周期。代价是客户端与 worker 升级时需要同步协议。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L190-L198">接口约定<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelbox/tools/kbox_worker_daemon.c#L204-L212">请求分发<span aria-hidden="true"> ↗</span></a></p>
+<h3>结果存在哪里？</h3>
+<div class="tablewrap"><table><thead><tr><th>对象</th><th>位置或格式</th><th>典型读取者</th></tr></thead><tbody><tr><td>草稿、选择项</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/app_state.js#L4-L25">浏览器偏好与草稿逻辑<span aria-hidden="true"> ↗</span></a>，区分用户和页面身份。</td><td>重新进入工作区的编辑器。</td></tr><tr><td>正式构建与历史</td><td>KernelScope 数据目录的 artifact、items、heads 和派生索引。工作副本与补丁历史另有 workdir。</td><td>历史、版本对比、再次运行。</td></tr><tr><td>反汇编缓存</td><td>rsi_core.nvdisasm 用二进制摘要和工具版本标识作键，结果存入 SQLite 缓存。</td><td>避免同一二进制重复反汇编。</td></tr><tr><td>运行数组与差异</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/run_h5.py#L1-L12">HDF5 · kscope-run@2<span aria-hidden="true"> ↗</span></a> 为每个缓冲区保存数据集，可包含输出、参考、期望和绝对或相对误差。</td><td>H5 Explorer、比较和后续分析。</td></tr><tr><td>远端任务与报告</td><td>KernelBox 管理 task store。Modal 部署会用 Volumes 和 Dicts；历史保留受配置影响。</td><td>任务收取、分析报告和下载。</td></tr></tbody></table></div>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L315-L327">作者列出的状态所有者<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/modal.md">云端历史保留策略<span aria-hidden="true"> ↗</span></a></div>
+</section><section id="view"><div class="eyebrow">05　/　可视化与追踪</div><h2>一份实验记录如何变成关联的图形？</h2><p>原版把数据采集、转换、绘图、用户选择拆成不同模块。看源码时，先问当前图形的最小数据单元是什么，再查图形点击后交给外部哪个编号。这比从 CSS 的颜色和布局开始读更快。</p>
+<h3>5.1　从光标到整行高亮</h3>
+<p>第 3 节的 <code>part = 3</code> 在浏览器里有对应的 DOM 索引。各个面板生成带 <code>data-part</code> 的元素，高亮模块统一查找。鼠标经过、固定选择和重绘后的选中恢复由同一个模块协调。下面的代码展示了为什么选定一个位置后，路过其他行的鼠标不会不断覆盖它。</p>
+<div class="codeblock"><div class="filename"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/panes_highlight.js#L265-L275">panes_highlight.js　·　建立索引、处理固定状态<span aria-hidden="true"> ↗</span></a></div><pre><code>  // every element of a source part, in every pane (highlightPart here, and the plain-lineinfo joins of app_sass.js)
+  const partEls = attrIndex(&quot;data-part&quot;);
+
+  function highlightPart(p, opts) {
+    opts = opts || {};
+    // While pinned the hub ignores hover input; a forced null (re-render, switch) releases the pin, a forced part repaints.
+    if (pinState) {
+      if (!opts.force) return;
+      if (p == null) clearPinMarks();
+    }
+    const srcEl = opts.srcEl || null;</code></pre></div>
+<p>如果指令只有行号，系统改用文件和行的对应表。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/app_lines.js#L4-L14">app_lines.js<span aria-hidden="true"> ↗</span></a> 区分原始行、物理拆分行和逻辑行。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/app_sass.js#L279-L304">applyLineHl<span aria-hidden="true"> ↗</span></a> 还处理同名文件、头文件延迟加载、是否跟随滚动。这样即使无法定位表达式，用户仍有机会回到正确的源码行。</p>
+<h3>5.2　程序已经优化过，页面为什么还能显示变量值？</h3>
+<p>有三类证据容易被放在一起。编译产物说明哪里生成了指令，静态数据流说明哪些值可能被使用，动态追踪才提供某次执行中实际记录的数。原站为它们使用不同的数据结构。</p>
+<div class="tablewrap"><table><thead><tr><th>视图</th><th>数据从哪里来</th><th>界面怎样定位</th></tr></thead><tbody><tr><td>寄存器活跃性</td><td>基于指令读写集合和控制流进行静态分析。寄存器可以在旧值最后一次使用后重新分配。</td><td>在指定函数和版本的指令序列中展示，不能把名字 R7 当成一个变量永久的身份。</td></tr><tr><td>CUDA 值追踪</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/trace.py#L1-L7">trace.py<span aria-hidden="true"> ↗</span></a> 对选定表达式插入记录逻辑，构造输入并运行，再读取缓冲区。</td><td>用 sub_id 查本次追踪的 subexprs 表，再按线程、迭代和记录序号定位。</td></tr><tr><td>SASS 动态追踪</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/sasstrace/decode.py#L1-L14">decode.py<span aria-hidden="true"> ↗</span></a> 从环形缓冲读取各 warp 的记录，校验槽位、计数和掩码。</td><td>按原指令地址 pc 联动。一个记录对应一行，lane 对应列，值可按整数、浮点或十六进制解释。</td></tr><tr><td>硬件性能报告</td><td>Nsight Compute 根据所选指标收集执行数据，可能需要多次重放和额外的权限。</td><td>将指标与分析对象关联。缺少权限、采样失败和真实值为零必须区分。</td></tr></tbody></table></div>
+<div class="box"><div class="row"><b>在公开站真实数据中，编号不能跨表照搬</b><span class="badge ">原站 trace@1</span></div>
+<p style="margin-top:12px">另一个首屏回复带有 352 条追踪记录。它自己的子表达式表把 <code>threadIdx.x</code> 记作 <b>id = 9</b>。其中一条记录如下。</p>
+<div class="codeblock"><div class="filename">原站 trace@1　·　省略其他记录</div><pre><code>{
+  &quot;iter&quot;: 0,
+  &quot;lane&quot;: 7,
+  &quot;seq&quot;: 103,
+  &quot;sub_id&quot;: 9,
+  &quot;tid&quot;: 7,
+  &quot;type&quot;: &quot;u32&quot;,
+  &quot;value&quot;: 7,
+  &quot;warp&quot;: 0
+}</code></pre></div>
+<p>这说明在该条记录里，warp 0 的 lane 7 读到的值是 7。前面静态产物里的同名表达式编号是 3。两个文件里的编号有各自的含义，不能直接拿 9 去查 parts[9]。跨记录关联前还要确认构建、函数与来源。</p></div>
+<div class="callout warn"><b>可观测性的边界。</b>部分表达式没有独立指令，某些变量已被合并或消除，追踪也可能只覆盖选定线程与有限的缓冲区。插桩会改变指令和时序。因此这套系统可以重建许多局部关系，但无法任意回放每个变量的完整生命周期。</div>
+<h3>5.3　Warp 时间线上一条色带怎样画出来？</h3>
+<p>一个 warp 通常包含 32 个线程。要知道它在某个位置附近等了多久，需要记录设备上的时钟。原版的 ktime 会在选定位置插入探针，按照可用资源分成若干版本采集。普通计时路径还会检查插桩后程序的输出是否仍符合要求。</p>
+<figure class="diagram"><div class="wide"><svg id="svg-timing" viewBox="0 0 960 440" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif">
+      <defs>
+        <marker id="timing-arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+        </marker>
+        <marker id="timing-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#059669"/>
+        </marker>
+        <marker id="timing-arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#d97706"/>
+        </marker>
+        <marker id="timing-arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+        </marker>
+      </defs>
+      <rect x="0.5" y="0.5" width="959" height="439" fill="#ffffff" stroke="#e2e8f0"/>
+      <path d="M 180 95 H 222" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#timing-arrow-blue)"/>
+      <path d="M 410 95 H 452" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#timing-arrow-amber)"/>
+      <path d="M 545 130 V 192" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#timing-arrow-green)"/>
+      <path d="M 630 235 H 752" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#timing-arrow-red)"/>
+      <path d="M 500 270 V 305 H 285 V 332" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#timing-arrow-green)"/>
+      <path d="M 370 370 H 432" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#timing-arrow-blue)"/>
+      <text x="690" y="225" font-size="16" fill="#dc2626" text-anchor="middle">失败</text>
+      <text x="512" y="298" font-size="16" fill="#059669">通过</text>
+      <rect x="30" y="60" width="150" height="70" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="105" y="88" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">规划探针</text>
+      <text x="105" y="114" font-size="16" fill="#475569" text-anchor="middle">选择插桩点</text>
+      <rect x="230" y="60" width="180" height="70" rx="10" fill="#fefce8" stroke="#d97706" stroke-width="1.5"/>
+      <text x="320" y="88" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">生成带探针 cubin</text>
+      <text x="320" y="114" font-size="16" fill="#475569" text-anchor="middle">多个插桩版本</text>
+      <rect x="460" y="60" width="170" height="70" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+      <text x="545" y="88" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">运行基线及分片</text>
+      <text x="545" y="114" font-size="16" fill="#475569" text-anchor="middle">分别执行</text>
+      <rect x="460" y="200" width="170" height="70" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+      <text x="545" y="228" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">结果校验</text>
+      <text x="545" y="254" font-size="16" fill="#475569" text-anchor="middle">对比一致性</text>
+      <rect x="760" y="200" width="170" height="70" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+      <text x="845" y="228" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">拒绝本次结果</text>
+      <text x="845" y="254" font-size="16" fill="#475569" text-anchor="middle">标出不一致</text>
+      <rect x="200" y="340" width="170" height="60" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="1.5"/>
+      <text x="285" y="377" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">合并分片结果</text>
+      <rect x="440" y="340" width="220" height="60" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="550" y="364" font-size="17" font-weight="bold" fill="#0f172a" text-anchor="middle">warp 时间线</text>
+      <text x="550" y="388" font-size="16" fill="#475569" text-anchor="middle">按 warp 展示耗时</text>
+    </svg></div><figcaption>图 4　普通 ktime 测量的生成过程。分片可能来自多次执行，因此需要核验一致性。挂起诊断等特殊模式有不同路径。</figcaption></figure>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/ktime/driver/planner.py#L80-L93">探针规划<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/ktime/driver/builder.py">构建插桩版本<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/ktime/output_gate.py#L300-L313">数值检查<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/ktime/merge.py">分片合并<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/ktime/report.py">报告组装<span aria-hidden="true"> ↗</span></a></div>
+<p><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/ktimeline.js#L1-L32">ktimeline.js<span aria-hidden="true"> ↗</span></a> 读取 <code>kernelscope/ktime@1</code>。一条色带表示设备时钟读数的差值。宿主把数据传给组件，组件通过 <code>onHover</code> 和 <code>onPick</code> 报告选中点，包含 warp、指令地址和等待信息。组件本身不请求网络，所以同一份报告可以在不同容器里显示。</p>
+<p>为什么优先传递 PC，也就是指令地址？因为列表里还有标签等非指令行。数组下标 10、屏幕上第 10 行和第 10 条指令可能根本对不上。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/sasstrace.js#L1-L11">SASS 追踪面板<span aria-hidden="true"> ↗</span></a> 也使用这一原则。跨函数或跨版本时，还要把 PC 限定在正确的代码对象里。</p>
+<h3>5.4　如果捕获了几千行，浏览器怎么保持流畅？</h3>
+<div class="codeblock"><div class="filename"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/ktcanvas.js#L349-L361">ktcanvas.js　·　按视口分页的 SVG 路径<span aria-hidden="true"> ↗</span></a></div><pre><code>    // Single-warp SM groups share one SVG, each row keeping its own origin. Every SVG draws with the one
+    // map (S.FRAME), so only the first carries the axis strip: the next would repeat it.
+    const { multi, compact } = M.splitAxes(S.MODEL.groups);
+    const virtual = S.MODEL.painted &gt; VIRTUAL_MIN &amp;&amp; typeof IntersectionObserver === &quot;function&quot;;
+    multi.forEach((g, groupIndex) =&gt; {
+      g.continued = groupIndex &gt; 0;
+      // The marks lane rides the first axis. Past VIRTUAL_MIN only pages near the view exist.
+      if (!virtual) { h += groupHtml(g, groupIndex === 0); return; }
+      // Fixed-height pages keep the scroll range real, while only nearby
+      // SVGs exist. No giant SVG, and no discarded rows at the tail.
+      h += groupHeaderHtml(g) + (groupIndex === 0 ? flagLane() : &quot;&quot;);
+      const pageSize = S.DENSE ? 512 : 128;
+      for (let i = 0; i &lt; g.rows.length; i += pageSize) {</code></pre></div>
+<p>这里有一个只看文件名容易误判的细节。<code>ktcanvas.js</code> 包含 SVG 生成逻辑，也提供 Canvas 2D 的批量绘制函数。上面这条代码路径明确使用 SVG。绘制行数超过 256 且浏览器支持 IntersectionObserver 时，系统保留固定高度占位，只为视口附近生成实际图形。一般一页 128 行，密集模式 512 行。</p>
+<p>后端也能提前减压。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/artifact_slice.py#L1-L18">/api/artifact_slice<span aria-hidden="true"> ↗</span></a> 支持按函数、字段或行区间裁剪，避免大 JSON 全部进入浏览器主线程。前者控制需要生成的图形数量，后者控制传输和解析的数据量。两者应分别测量。</p>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/ktcanvas.js#L10-L27">阈值和命中索引<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/ktcanvas.js#L118-L134">另一路 Canvas 2D 实现<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/ktwire.js#L11-L23">缩放和联动<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/ktselect.js#L1-L11">重绘后恢复选择<span aria-hidden="true"> ↗</span></a></div>
+<h3>5.5　ISA Viewer 从哪里知道一条指令如何编码？</h3>
+<p>Viewer 按目标架构加载指令描述和配套数据。<code>GET /api/archs</code> 告诉前端哪种能力已经可用，后端还要确认数据与当前描述匹配。用户在 UI 中看到一个位域、候选变体或调度约束，其背后有独立的数据文件、解码器和验证逻辑。作者在 README 中说明，生成新 ISA 描述文件的部分代码未随仓库公开。</p>
+<p>如果从查看走到修改，上游会比较编辑前后的指令，调用汇编器编码，分析依赖和调度，再进行写回与复查。改写可被成功解码、执行结果正确、执行更快是三个单独的验收条件。</p>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/sass-isa/viewer/README.md#L17-L38">架构能力清单<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L250-L258">SASS 写回链<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/README.md#L3-L6">上游开源范围<span aria-hidden="true"> ↗</span></a></div>
+</section><section id="ops"><div class="eyebrow">06　/　部署与 AI 接口</div><h2>同一套后端怎样服务个人、公开网站和 AI？</h2><h3>6.1　原站使用哪一种部署？</h3>
+<p>作者把公共站归入 Linux 多用户自托管模式。这次匿名读取到的页面声明了 <code>NVIDIA GeForce RTX 5070</code> 和 <code>sm_120a</code>。这两条信息分别来自项目文档和页面元数据，仅靠访客页无法核实生产环境的机器数量、每个请求的实际去向或全部硬件配置。</p>
+<div class="tablewrap"><table><thead><tr><th>原版部署模式</th><th>组件怎样放置</th><th>对使用者的影响</th></tr></thead><tbody><tr><td>单机开发</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/local.md">local.py<span aria-hidden="true"> ↗</span></a> 可以单独运行编辑器或查看器，也可启动本地 Studio。CPU 模式能编译，GPU 路径另有设备与隔离要求。</td><td>没有 GPU 也能读编译结果、分析网站代码。新的实测需要执行后端。</td></tr><tr><td>多人自托管</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/self-hosting.md#L1-L24">self-hosting.md<span aria-hidden="true"> ↗</span></a> 描述用户级 systemd 服务、登录入口、按用户分离工作区，以及多人共享的 GPU 队列。</td><td>用户看到统一网址，服务内部可以把会话、文件与 GPU 调度分开管理。</td></tr><tr><td>Modal 私有部署</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md#L202-L209">deploy.py 的三个应用<span aria-hidden="true"> ↗</span></a> 分为 Studio 与 Viewer、KernelBox 路由与 CPU 编译，以及按需运行的 GPU 类。</td><td>由部署者自己的 Modal 工作区承担费用。冷启动和空闲保持会影响时间与成本。</td></tr><tr><td>混合模式</td><td><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/local.md#L484-L497">本地 IDE 连接 Modal<span aria-hidden="true"> ↗</span></a> 可把项目与 IDE 放在本机，按需将 GPU 任务提交至远端。</td><td>本地保留项目不代表运行输入从不离机。提交前需要确认数据与费用边界。</td></tr></tbody></table></div>
+<p><b>操作系统在这里做了什么？</b> 按用户划分工作区时，原版还需要文件系统视图和资源隔离。上游安装指南分别列出用户命名空间、cgroup 与 Landlock 的职责。默认多人工作区要求服务进程具备相应的隔离能力，运行其他用户提交的 GPU 程序还有更高的 Landlock ABI 要求。登录校验、编译进程隔离、设备执行权限是三个不同的检查点。<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/self-hosting.md#L34-L47">多用户运行条件<span aria-hidden="true"> ↗</span></a></p>
+<h3>6.2　为什么 AI 在终端工作，浏览器里也能看到结果？</h3>
+<p>KernelScope 的 <code>/api</code> 和 <code>/mcp</code> 共用操作分派核心。前者服务浏览器，后者让支持 MCP 的客户端列举和调用工具。KernelBox 还有独立的执行工具接口。这里必须区分 Agent 调 IDE 的 MCP，与 IDE 自身调用 KernelBox 的 MCP。</p>
+<ol class="seq"><li><b>同一份操作定义</b><div>服务把核心能力登记到操作表，再按界面与权限暴露。HTTP 操作与 MCP 工具可以使用同一套验证、分派和持久化逻辑，外部名字与参数形状仍可能不同。</div></li><li><b>同一份工作区状态</b><div>当 Agent 在同一工作区创建版本或产生结果时，变化落在服务端的构建、历史和运行记录中。网页可以按变更提示重新读取，AI 无需接管用户鼠标。</div></li><li><b>各自的观察通道</b><div>代码里有 build_watch 等待构建进度、run_result 收取待处理作业、api/watch 观察文件变化等机制。每条通道有自己的事件或游标语义，不能把所有刷新归成同一个实时连接。</div></li></ol>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/AGENTS.md#L3-L9">后端操作定义<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/dispatch.py#L1-L3">共用分派<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/filewatch.js#L463-L474">文件长轮询<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/clients.md">CLI 与 MCP 客户端<span aria-hidden="true"> ↗</span></a></div>
+<p><b>这里最值得借鉴的 AI 设计</b>是让可重复的工具调用产生可复查的结果。AI 可以建议修改并发起构建，人能在浏览器里检查对应版本、反汇编和误差。工具本身的版本、授权和费用边界仍由应用控制。</p>
+<h3 id="modal">6.3　Modal 能给个人开发者提供什么？</h3>
+<p>Modal 提供按需运行的 CPU/GPU 函数、可扩缩容的 Web 服务、隔离沙箱、存储、模型推理和训练等能力。CUDA Explorer 主要使用其中的容器、计算和状态服务。<a target="_blank" rel="noopener noreferrer" href="https://modal.com/docs/guide/cuda">CUDA 支持<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://modal.com/pricing">官方价格与 Starter 方案<span aria-hidden="true"> ↗</span></a></p>
+<p>查阅时 Starter 月费为 0 美元，每月包含 30 美元计算额度。使用 GPU 要登记有效支付方式，超出可抵扣额度的用量可能自动扣费。工作区预算限制抵扣前的使用额，另有抵扣后的实际支出上限。<a target="_blank" rel="noopener noreferrer" href="https://modal.com/docs/guide/billing">结算规则<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://modal.com/docs/guide/budgets">预算和支出上限<span aria-hidden="true"> ↗</span></a></p>
+<div class="tablewrap"><table><thead><tr><th>GPU 示例</th><th>每 GPU 小时约合美元</th><th>30 美元仅抵扣单卡的理论小时数</th></tr></thead><tbody><tr><td>L4</td><td>0.74</td><td>40.45</td></tr><tr><td>A100 80 GB</td><td>2.69</td><td>11.16</td></tr><tr><td>RTX PRO 6000</td><td>3.39</td><td>8.85</td></tr><tr><td>H100</td><td>4.29</td><td>6.99</td></tr><tr><td>H200</td><td>4.99</td><td>6.01</td></tr><tr><td>B200</td><td>7.49</td><td>4.00</td></tr><tr><td>B300</td><td>8.99</td><td>3.34</td></tr></tbody></table></div>
+<p class="mini">以 Modal Functions &amp; Servers 公布的每秒费率换算，未计 CPU、内存、存储、地区附加费和保温时间。可申请的型号、等待时间和最终账单取决于实际工作区。公开站与个人 Modal 账户的额度分开。</p>
+<div class="callout warn"><b>关于性能计数器，文档有差异。</b><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/modal.md">上游部署指南<span aria-hidden="true"> ↗</span></a>描述了 Nsight Compute 支持，但 <a target="_blank" rel="noopener noreferrer" href="https://modal.com/docs/guide/gpu#graphics-processing-and-profiling">Modal 的 GPU 指南<span aria-hidden="true"> ↗</span></a> 说明专用 profiling 功能默认未开启，并提示有需要的企业用户联系支持。个人账户能运行 CUDA 并不保证能够读取硬件计数器。本报告没有创建云端任务。</div>
+</section><section id="lessons"><div class="eyebrow">07　/　工程复盘</div><h2>如果要学它，最值得先读哪几段代码？</h2>
+<p>如果目标是做一个面向推理芯片的可视化工具，建议先研究记录和视图之间的连接方式。编译器、设备和驱动可以更换，用户关心的始终是某次执行中的现象对应了哪份程序、哪一段代码。</p>
+<div class="tablewrap"><table><thead><tr><th>要借鉴的设计</th><th>它解决的问题</th><th>换成自己的推理芯片时要问</th></tr></thead><tbody><tr><td>先保存产物，再绘图</td><td>同一结果可复读、可比较，也可被 Agent 使用。</td><td>编译器能否导出算子 ID、指令偏移、源区间与形状？哪些关联没有证据？</td></tr><tr><td>把版本绑定到二进制</td><td>切换视图或并发修改后，避免用旧报告解释新程序。</td><td>固件、编译选项、模型权重或量化参数改变时，哪些缓存要失效？</td></tr><tr><td>展示与验证分阶段</td><td>尽快反馈，未验证的结果仍有明确状态。</td><td>哪些图可以先显示，哪些动作必须等最终版本？</td></tr><tr><td>报告组件与采集器分离</td><td>远端执行和离线分析可以复用前端。</td><td>模拟器、开发板和量产板能否写出同一格式，并清楚标明来源？</td></tr><tr><td>把缺失数据说清楚</td><td>缺少粒度、未采样和指标为零的含义不同。</td><td>无法定位单条指令时，能否退回到算子、基本块或整段程序？</td></tr></tbody></table></div>
+<h3>建议源码阅读顺序</h3>
+<ol class="seq"><li><b>先看页面在消费什么</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/bootreplies.js#L1-L18">bootreplies.js · L1<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/pipeline.py#L540-L554">pipeline.py · L540<span aria-hidden="true"> ↗</span></a>。先画出 parts、functions、split_insns 之间的关系。</div></li><li><b>再看一次点击怎样跨面板</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/panes_highlight.js#L265-L282">panes_highlight.js · L265<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/app_lines.js#L1-L14">app_lines.js · L1<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/app_sass.js#L279-L304">app_sass.js · L279<span aria-hidden="true"> ↗</span></a>。追踪精确命中与只有行号的两条分支。</div></li><li><b>回到产生这些信息的后端</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/livebuild.js#L1168-L1172">livebuild.js · L1168<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/op_table.py#L129-L141">op_table.py · L129<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/recompile.py#L659-L676">recompile.py · L659<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/verify_equiv.py#L37-L64">verify_equiv.py · L37<span aria-hidden="true"> ↗</span></a>。弄清预览和最终记录的差别。</div></li><li><b>最后穿透执行与测量</b><div><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/serve/run/execute.py#L776-L791">execute.py · L776<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/src/lineinfo_split/kbox_batch.py#L789-L795">kbox_batch.py · L789<span aria-hidden="true"> ↗</span></a> → <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelbox/src/worker/worker_launch_attrs.c#L601-L605">worker_launch_attrs.c · L601<span aria-hidden="true"> ↗</span></a>。再从 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/studio/kernelscope/webui/ktimeline.js#L1-L18">ktimeline.js · L1<span aria-hidden="true"> ↗</span></a> 反向追踪每一条时间带的来源。</div></li></ol>
+<blockquote><b>一句话带走。</b>一个能解释复杂软件的界面，先要能回答“这块图形从哪条记录来”。原版 CUDA Explorer 把这个问题一路追到了源文件中的一个子表达式、设备程序中的一个地址，以及某个线程的一次观测。</blockquote>
+</section>
+<section id="evidence"><div class="eyebrow">附录　/　核查依据</div><h2>报告的证据与局限</h2>
+<p>分析日期为 2026 年 12 月 27 日。GitHub 源码链接固定在 <a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/commit/30e8390b813e60d0a82d1a1cb873379724b88dbc">30e8390b813e60d0a82d1a1cb873379724b88dbc<span aria-hidden="true"> ↗</span></a>。文中的模块职责与调用链来自该版本，代码框截取本地检出的上游文件，保留原行号链接。架构图和时序图按源码重绘并简化异常路径。</p>
+<p>线上样本来自对 <a target="_blank" rel="noopener noreferrer" href="https://www.cudaexplorer.com/ide/">公开访客页<span aria-hidden="true"> ↗</span></a> 的一次匿名读取。可在浏览器查看网页源代码，搜索 <code>ks-boot-replies</code>，在 replies 列表中找到路径以 <code>guest_kernel.json</code> 结尾的记录，再解析其 text 字段。动态值记录来自另一条 schema 以 trace@1 结尾的回复。样本随站点更新可能改变。</p>
+<p>本次核查没有登录、提交 GPU 任务或测量公网服务的性能。个人分支和工作站实验不作为原站实现依据。页面内图表、代码与正文均可离线阅读，跳转到 GitHub 或官方文档时需要网络。</p>
+<div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/ARCHITECTURE.md">架构总览<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/development.md">开发指南<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/studio.md">IDE 功能指南<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/LAUNCH_PLAN.md">Launch Plan<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/clients.md">客户端<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/self-hosting.md">多用户自托管<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/docs/modal.md">Modal 部署<span aria-hidden="true"> ↗</span></a>　<a target="_blank" rel="noopener noreferrer" href="https://github.com/ademeure/cudaexplorer/blob/30e8390b813e60d0a82d1a1cb873379724b88dbc/LICENSE">项目许可与署名<span aria-hidden="true"> ↗</span></a></div>
+<p class="mini">上游项目 CUDA Explorer · Copyright (c) 2026 Aroun Demeure。代码片段用于结构说明。各目录许可及第三方声明见上游仓库。</p></section></main></div>
+<button id="backTop" aria-label="返回顶部">↑</button><script>
+const links=[...document.querySelectorAll('#toc a')],chapters=links.map(a=>document.querySelector(a.hash));
+let current=-1;
+function scrollSpy(){
+ const y=scrollY,limit=document.documentElement.scrollHeight-innerHeight;
+ let i=chapters.reduce((v,n,j)=>n.getBoundingClientRect().top<=110?j:v,0);
+ if(limit-y<4)i=links.length-1;
+ if(current!==i){
+  current=i;links.forEach((a,j)=>{a.classList.toggle('active',i===j);if(i===j)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
+  let bar=document.getElementById('toc'),el=links[i];
+  if(innerWidth<=900)bar.scrollLeft=el.offsetLeft-40;
+ }
+ document.getElementById('meter').style.width=(limit>0?100*y/limit:100)+'%';
+ document.getElementById('backTop').classList.toggle('show',y>520)
+}
+addEventListener('scroll',scrollSpy,{passive:true});addEventListener('resize',scrollSpy);scrollSpy();
+document.getElementById('backTop').onclick=()=>scrollTo(0,0);
+for(const pre of document.querySelectorAll('pre')){
+ const btn=document.createElement('button');btn.className='copy-btn';btn.textContent='复制';
+ pre.parentElement.append(btn);btn.onclick=async()=>{
+  let ok=false;
+  try {await navigator.clipboard.writeText(pre.textContent);ok=true}catch(e){
+   const a=document.createElement('textarea');a.value=pre.textContent;a.style.position='fixed';a.style.top='0';a.style.opacity='0';document.body.append(a);a.select();
+   try{ok=document.execCommand('copy')}catch(e){}a.remove()
+  }
+  btn.textContent=ok?'已复制':'请手动复制';setTimeout(()=>btn.textContent='复制',1800)
+ }
+}
+const folded=[];addEventListener('beforeprint',()=>document.querySelectorAll('details:not([open])').forEach(d=>{folded.push(d);d.open=true}));addEventListener('afterprint',()=>folded.splice(0).forEach(d=>d.open=false));
+</script></body></html>
