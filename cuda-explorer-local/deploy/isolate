@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+mode=$1
+shift
+gpu=()
+if [[ $mode == gpu ]]; then
+  gpu=(--device=/dev/nvidia0 --device=/dev/nvidiactl --device=/dev/nvidia-uvm)
+fi
+exec /usr/bin/docker run --rm -i --pull=never --network=none --read-only --log-driver=none --user 65534:65534 \
+ --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=96 --cpus=4 --memory=4g --memory-swap=4g \
+ --ulimit core=0 --ulimit fsize=67108864 --ulimit nofile=512:512 --tmpfs /job:rw,nosuid,nodev,exec,size=512m,mode=1777 \
+ --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777 --workdir=/job --env HOME=/tmp \
+ --volume /usr/bin:/usr/bin:ro --volume /usr/lib:/usr/lib:ro --volume /usr/include:/usr/include:ro \
+ --volume /usr/libexec:/usr/libexec:ro --volume "$HOME/cuda-13.5.37/usr/local/cuda-13.5:/cuda:ro" --volume /usr/local/cuda-13.2/extras/CUPTI:/cupti:ro \
+ --env PATH=/cuda/bin:/usr/bin --env LD_LIBRARY_PATH=/cuda/lib64:/cupti/lib64:/usr/lib/x86_64-linux-gnu \
+ "${gpu[@]}" "$@"

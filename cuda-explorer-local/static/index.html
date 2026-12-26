@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CUDA Lab · Blackwell</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 16 16 4l14 12-14 12Z M2 16h28 M16 4v24 M9 10l14 12 M9 22l14-12"/></svg>CUDA Lab</div>
+<span class="chip">RTX PRO 6000<span> Blackwell</span></span><span class="sub">sm_120a　/　CUDA 13.5.37</span>
+<div class="spacer"></div><a id="studio" rel="noopener noreferrer" target="_blank">原版 IDE ↗</a><button id="coach">✧ 中文导师</button></header>
+<section class="actions">
+<select id="lesson" aria-label="选择实验"><option value="saxpy">01　乘加与舍入 · SAXPY</option><option value="rmsnorm">02　行归约 · RMSNorm</option><option value="warps">03　Warp 时间线</option><option value="lanes">04　线程与访存</option></select>
+<button id="reset">还原</button><button id="save">下载 .cu</button>
+<div class="opts"><label><input id="fma" type="checkbox" checked>FMA</label><label><input id="fast" type="checkbox">快速数学</label><label><input id="debug" type="checkbox">PTXAS -O0</label></div>
+<div class="spacer"></div>
+<button data-action="compile" title="Ctrl / ⌘ + Enter">编译</button><button data-action="run">▷ 运行</button><button data-action="trace" class="primary">▶ 运行并追踪</button>
+</section>
+<main>
+<section class="panel source">
+<div class="bar"><strong>CUDA</strong><span class="file" id="filename"></span><span class="spacer"></span><span class="muted" id="draft"></span></div>
+<div id="editor"></div>
+</section>
+<section class="panel disassembly">
+<nav class="bar" id="tabs"><button data-view="sass" class="selected">SASS</button><button data-view="ptx">PTX</button><button data-view="live">活跃寄存器</button><button data-view="resources">资源</button><button data-view="log">构建日志</button>
+<span class="spacer"></span><label><input id="hex" type="checkbox">机器码</label></nav>
+<div class="scroller" id="code"></div>
+</section>
+<section class="panel results">
+<div class="bar" id="lower"><button data-bottom="trace" class="selected">执行时间线</button><button data-bottom="console">标准输出</button><button data-bottom="guide">实验指引</button><span class="spacer"></span><span id="state" role="status"></span></div>
+<div class="scroller" id="output"></div></section>
+</main>
+<dialog id="tutor"><form method="dialog"><button class="close">关闭</button></form><h2>中文导师</h2>
+<p>提问时，本机 Qwen 会读取源码前 5500 个字符和实验摘要。模型可能算错，请以程序输出为准。</p>
+<pre id="facts"></pre><textarea id="question" rows="3" maxlength="1200">我刚接触 CUDA。请选一行代码，解释它和当前指令、测量结果的关系，并给一个可以验证的改动。</textarea>
+<button class="primary" id="ask">结合实验提问</button><div id="answer" role="status"></div></dialog>
+</body></html>

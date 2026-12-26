@@ -1,0 +1,1 @@
+{"name":"cuda-explorer-local","version":"1.0.0","private":true,"scripts":{"build":"esbuild ui.js --bundle --minify --outfile=static/app.js"},"dependencies":{"@codemirror/lang-cpp":"^6.0.3","@codemirror/search":"^6.7.3","@codemirror/state":"^6.7.6","@codemirror/theme-one-dark":"^6.1.3","@codemirror/view":"^6.44.4","codemirror":"^6.0.2","esbuild":"^0.25.12"}}

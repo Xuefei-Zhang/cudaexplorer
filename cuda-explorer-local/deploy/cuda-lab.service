@@ -1,0 +1,16 @@
+[Unit]
+Description=CUDA Lab for the Tailscale owner
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/projects/cudaexplorer/cuda-explorer-local
+ExecStart=%h/projects/cudaexplorer/cuda-explorer-local/.venv/bin/python server.py
+Restart=on-failure
+RestartSec=10
+RuntimeDirectory=cuda-lab
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

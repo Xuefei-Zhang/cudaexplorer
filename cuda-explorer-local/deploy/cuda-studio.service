@@ -1,0 +1,18 @@
+[Unit]
+Description=CUDA Explorer upstream, local CPU compilation and private ISA viewer
+
+[Service]
+WorkingDirectory=%h/projects/cudaexplorer
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CUDA_HOME=%h/cuda-13.5.37/usr/local/cuda-13.5
+Environment=VIEWER_MEMORY_MAX=3G
+Environment=VIEWER_WARM_AT_BOOT=0
+UnsetEnvironment=LD_LIBRARY_PATH PYTHONPATH VIRTUAL_ENV
+ExecStart=%h/.local/bin/uv run --offline local.py --cpu --offline --no-browser --kbox-port 8766
+Restart=on-failure
+RestartSec=20
+TimeoutStopSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,23 @@
+#!/usr/bin/python3
+"""Launch Codex with CUDA Explorer for this process only."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tomllib
+
+setup = subprocess.check_output(
+    [Path(__file__).resolve().with_name("cx"), "config", "--for", "codex"]
+)
+servers = tomllib.loads(setup.decode())["mcp_servers"]
+args = ["codex"]
+for name in ("kernelscope", "kernelbox"):
+    for key in ("command", "args", "startup_timeout_sec", "tool_timeout_sec"):
+        args += [
+            "-c",
+            f"mcp_servers.{name}.{key}="
+            + json.dumps(servers[name][key], ensure_ascii=False),
+        ]
+os.execvp(args[0], args + sys.argv[1:])
