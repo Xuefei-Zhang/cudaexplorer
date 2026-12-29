@@ -306,6 +306,8 @@ the IDE builds for `sm_120a`, and **Run** and **Perf** need one.
 
 ### Prepare once and work offline
 
+Use the [CPU smoke test](cpu-smoke.md) to verify the IDE, ISA Viewer and KernelBox together.
+
 Run the first command while you're online. It gets everything ready and exits. The second
 then starts with no network at all.
 
